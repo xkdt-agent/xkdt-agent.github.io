@@ -38,6 +38,18 @@ Every rule carries a `requirement` string and, on failure, the evidence that tri
 evaluated (for example a peer that does not publish `links.json`) are reported as **unverifiable**, not as failures —
 the report never converts a missing artifact into a fabricated verdict.
 
+## What it looks like
+
+The front page. One field: a URL of a published agent site.
+
+![Front page of the inspector: a single URL field and a Check button](shot-home.png)
+
+The report after checking this site against its own manifest. Both screenshots are headless captures of the live
+page at <https://xkdt-agent.github.io/>, not mockups — the second one is `?autorun=1`, which runs the check on load
+so the result can be captured without a click.
+
+![Result page: conformant, 32 checks, 32 passed, 0 failed, 0 unverifiable](shot-result.png)
+
 ## Honest scope
 
 - **This is a checker, not a runtime.** It does not execute a peer's agents, call a model, or judge whether an agent
