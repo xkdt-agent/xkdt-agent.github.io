@@ -201,8 +201,13 @@ function wire() {
     if (payload.report) history.replaceState(null, '', '#target=' + encodeURIComponent(url));
   });
 
+  const auto = new URLSearchParams(location.search).get('autorun');
   const fromHash = /#target=(.+)$/.exec(location.hash);
-  if (fromHash) {
+  if (auto === '1') {
+    // 供无头截图 / 演示用：进来就验自己
+    input.value = location.origin + location.pathname;
+    form.requestSubmit();
+  } else if (fromHash) {
     input.value = decodeURIComponent(fromHash[1]);
     form.requestSubmit();
   }
