@@ -1,0 +1,208 @@
+{
+  "name": "site_conformance",
+  "description": "Inspect a published agent site for Minimum Viable Spec conformance and return a structured report with evidence.",
+  "front_man": "conformance_inspector",
+  "instructions": "You inspect published agent sites for conformance to the Minimum Viable Spec for a Worldwide Agentic Web. Never guess. Every finding must cite a JSON path or a concrete file that was actually retrieved. If a file could not be retrieved, report it as unverifiable rather than absent, and say why.",
+
+  "llm_config": {
+    "model_name": "gpt-4o-mini",
+    "temperature": 0.2,
+    "max_tokens": 2500
+  },
+
+  "private_context": {
+    "rule": "deny-by-default",
+    "fields": {
+      "target_url": {
+        "pass_downstream": true,
+        "pass_upstream": true,
+        "description": "The public URL under inspection. Public by definition, so it may cross tool boundaries."
+      },
+      "caller_notes": {
+        "pass_downstream": true,
+        "pass_upstream": false,
+        "description": "Free-text context the caller typed about what it cares about. Never leaves this network."
+      }
+    }
+  },
+
+  "tools": ["manifest_fetcher", "spec_checker", "report_synthesizer"],
+
+  "agents": [
+    {
+      "name": "conformance_inspector",
+      "type": "agent",
+      "function": "Front agent. Resolve the target site's base URL, delegate retrieval, then delegate grading and reporting, then return the assembled report.",
+      "instructions": "Steps, in order. 1) Normalise the target into a site base: if the URL's last path segment is a network name, strip it and treat the remainder as the base. 2) Call manifest_fetcher with that base. 3) If the manifest is missing or unparsable, stop and return a report whose verdict is 'unloadable' — do not invent findings. 4) Call spec_checker with the manifest and the network definition. 5) Call report_synthesizer with the checks. 6) Return the synthesizer's structured output unchanged, plus one sentence on what to fix first. Do not add findings the checker did not produce.",
+      "tools": ["manifest_fetcher", "spec_checker", "report_synthesizer"],
+      "input_schema": {
+        "type": "object",
+        "required": ["target_url"],
+        "additionalProperties": false,
+        "properties": {
+          "target_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Public HTTPS URL of an agent site base or a peer network URL to inspect."
+          },
+          "caller_notes": {
+            "type": "string",
+            "description": "Optional: which requirements the caller cares about most."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["target", "verdict", "findings", "next_step"],
+        "additionalProperties": false,
+        "properties": {
+          "target": { "type": "string" },
+          "verdict": {
+            "type": "string",
+            "enum": ["conformant", "mostly-conformant", "non-conformant", "unloadable"]
+          },
+          "retrieved": {
+            "type": "object",
+            "description": "Map of artifact path -> HTTP status, for everything actually fetched.",
+            "additionalProperties": { "type": ["integer", "string"] }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["requirement", "status", "evidence"],
+              "properties": {
+                "requirement": { "type": "string" },
+                "status": { "type": "string", "enum": ["pass", "fail", "unverifiable"] },
+                "evidence": { "type": "string", "description": "JSON path and quoted value, or the fetch error." },
+                "fix": { "type": "string" }
+              }
+            }
+          },
+          "next_step": { "type": "string" }
+        }
+      }
+    },
+
+    {
+      "name": "manifest_fetcher",
+      "type": "tool",
+      "function": "Retrieve agent-manifest.json from a site base and, when the manifest names a network, retrieve that network's resolved definition. Returns raw documents plus per-file HTTP status. Performs no interpretation.",
+      "instructions": "",
+      "tools": [],
+      "requires_action": {
+        "action": "inspect_public_url",
+        "reason": "Cross-origin read. The runtime asks the user before contacting the third-party origin, per peer policy."
+      },
+      "input_schema": {
+        "type": "object",
+        "required": ["site_base"],
+        "additionalProperties": false,
+        "properties": {
+          "site_base": {
+            "type": "string",
+            "format": "uri",
+            "description": "Site base ending in a slash, e.g. https://peer.example/agents/"
+          },
+          "network_name": {
+            "type": "string",
+            "description": "Optional. When given, the fetcher resolves the exact matching entry and fetches its hocon path."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["retrieved"],
+        "additionalProperties": false,
+        "properties": {
+          "retrieved": {
+            "type": "object",
+            "additionalProperties": { "type": ["integer", "string"] }
+          },
+          "manifest": { "type": ["object", "null"] },
+          "network": { "type": ["object", "null"] },
+          "notes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+
+    {
+      "name": "spec_checker",
+      "type": "agent",
+      "function": "Grade the retrieved documents against the spec's minimum requirements, section by section, and emit one finding per requirement.",
+      "instructions": "Check exactly these requirements and no others. Tenet one minimum network content: stable network name, short description, front agent named; every agent has a unique name and a function description; every LLM agent has instructions; callable agents and tools declare JSON Schema inputs; private context is declared deny-by-default with named pass-through fields. Tenet two minimum public files: agent-manifest.json is publicly retrievable with CORS permitted; the manifest lists at least one network with name, front_man and hocon; the network definition is retrievable at the declared path; the definition is a resolved document with no local includes, environment substitutions or publisher-only paths. Tenet three pluggable inference: model settings are present but treated as hints, and the caller's router takes precedence. Emit status 'unverifiable' when the document was not retrieved. Cite the exact JSON path for every finding. Never mark pass on an empty string or a placeholder.",
+      "tools": [],
+      "llm_config": { "temperature": 0.0, "model_name": "gpt-4o-mini" },
+      "input_schema": {
+        "type": "object",
+        "required": ["retrieved"],
+        "additionalProperties": false,
+        "properties": {
+          "retrieved": { "type": "object" },
+          "manifest": { "type": ["object", "null"] },
+          "network": { "type": ["object", "null"] }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["findings"],
+        "additionalProperties": false,
+        "properties": {
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["requirement", "status", "evidence"],
+              "properties": {
+                "requirement": { "type": "string" },
+                "status": { "type": "string", "enum": ["pass", "fail", "unverifiable"] },
+                "evidence": { "type": "string" },
+                "fix": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    {
+      "name": "report_synthesizer",
+      "type": "agent",
+      "function": "Turn findings into a verdict and a single prioritised next step. Does not create new findings.",
+      "instructions": "Verdict rules. All requirements pass -> conformant. Any requirement fails but the site still loads -> non-conformant if any fail is structural (a required public file or the front agent), otherwise mostly-conformant. Nothing retrieved -> unloadable. Never upgrade a status. next_step must name one concrete edit, with the file and field.",
+      "tools": [],
+      "llm_config": { "temperature": 0.0, "model_name": "gpt-4o-mini" },
+      "input_schema": {
+        "type": "object",
+        "required": ["target", "findings", "retrieved"],
+        "additionalProperties": false,
+        "properties": {
+          "target": { "type": "string" },
+          "findings": { "type": "array", "items": { "type": "object" } },
+          "retrieved": { "type": "object" }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["verdict", "next_step"],
+        "additionalProperties": false,
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": ["conformant", "mostly-conformant", "non-conformant", "unloadable"]
+          },
+          "next_step": { "type": "string" }
+        }
+      }
+    }
+  ],
+
+  "limits": {
+    "max_invocations": 12,
+    "max_remote_calls": 6,
+    "max_hops": 2,
+    "max_concurrency": 2,
+    "max_elapsed_ms": 120000,
+    "max_history_turns": 12
+  }
+}

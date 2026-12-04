@@ -1,0 +1,159 @@
+{
+  "schema_version": "nsdeploy-manifest/1",
+  "site": {
+    "name": "Agent Site Conformance Inspector",
+    "base_url": "https://xkdt-agent.github.io/",
+    "description": "A browser-only agent network that inspects any published agent site for Minimum Viable Spec conformance and returns a structured, evidence-backed report.",
+    "license": "Apache-2.0",
+    "author": "xkdt-agent",
+    "brand": {
+      "title": "Conformance Inspector",
+      "tagline": "Point it at an agent site. Get back what is missing, with quotes.",
+      "accent": "#0f766e"
+    }
+  },
+
+  "llm_router": {
+    "mode": "caller-key",
+    "key_storage": "browser-local",
+    "key_persistence": "localStorage, origin-scoped, never transmitted to this site's origin",
+    "default_model": "gpt-4o-mini",
+    "providers": [
+      {
+        "id": "openai",
+        "label": "OpenAI",
+        "base_url": "https://api.openai.com/v1",
+        "chat_path": "/chat/completions",
+        "models": ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini"]
+      },
+      {
+        "id": "openrouter",
+        "label": "OpenRouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "chat_path": "/chat/completions",
+        "models": [
+          "openai/gpt-4o-mini",
+          "anthropic/claude-3.5-sonnet",
+          "qwen/qwen-2.5-72b-instruct"
+        ]
+      },
+      {
+        "id": "custom",
+        "label": "OpenAI-compatible endpoint",
+        "base_url": "",
+        "chat_path": "/chat/completions",
+        "models": []
+      }
+    ],
+    "policy": "The runtime holds the user's key and calls the selected router directly from the browser. Peer networks execute inside this same runtime and inherit this router. A peer site never receives the key."
+  },
+
+  "peer_policy": {
+    "default": "ask-each-contact",
+    "allowed_schemes": ["https"],
+    "allow_http_loopback": true,
+    "allowed_origins": ["*"],
+    "max_hops": 2,
+    "max_peer_calls_per_run": 3,
+    "consent_copy": "This network will read a public JSON file from {origin} to inspect it. Nothing is written to that site.",
+    "fail_closed": true
+  },
+
+  "networks": [
+    {
+      "name": "site_conformance",
+      "front_man": "conformance_inspector",
+      "description": "Fetches a published agent site, validates its manifest and network definition against the Minimum Viable Spec, and reports gaps with the exact offending path.",
+      "hocon": "./conformance.network.json",
+      "output_schema": "./conformance.report.schema.json",
+      "recommended_models": [
+        "gpt-4o-mini",
+        "gpt-4o",
+        "openai/gpt-4o-mini",
+        "anthropic/claude-3.5-sonnet"
+      ],
+      "max_invocations": 12,
+      "max_elapsed_ms": 120000
+    }
+  ],
+
+  "linking": {
+    "links": "./links.json",
+    "note": "links.json maps symbolic peer names used inside local networks to concrete peer URLs. Caller-side overrides live in browser storage and never rewrite this file."
+  },
+
+  "actions": [
+    {
+      "name": "inspect_public_url",
+      "purpose": "Read a public agent site's agent-manifest.json and declared network definition so the network can grade them.",
+      "effect": "read",
+      "confirmation": "required",
+      "input_schema": {
+        "type": "object",
+        "required": ["url"],
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "HTTPS URL of the peer site base or a peer network URL."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["ok"],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "status": { "type": "integer" },
+          "manifest": { "type": ["object", "null"] },
+          "network": { "type": ["object", "null"] },
+          "error": { "type": ["string", "null"] }
+        }
+      },
+      "handler": "actions.inspectPublicUrl"
+    },
+    {
+      "name": "save_report",
+      "purpose": "Persist the finished conformance report in this origin's browser storage so the user can reopen it later.",
+      "effect": "write",
+      "confirmation": "required",
+      "input_schema": {
+        "type": "object",
+        "required": ["target", "report"],
+        "additionalProperties": false,
+        "properties": {
+          "target": { "type": "string" },
+          "report": { "type": "object" }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["saved"],
+        "properties": {
+          "saved": { "type": "boolean" },
+          "id": { "type": "string" }
+        }
+      },
+      "handler": "actions.saveReport"
+    }
+  ],
+
+  "mcp": {
+    "servers": [],
+    "note": "No MCP dependency in v1. The network is fully functional from static files plus the caller's model key."
+  },
+
+  "deployment": {
+    "kind": "static",
+    "host": "github-pages",
+    "https": true,
+    "cors": "Access-Control-Allow-Origin: * on all published JSON artifacts",
+    "entry": "./index.html"
+  },
+
+  "theme": {
+    "mode": "light-dark",
+    "font": "system-ui"
+  }
+}

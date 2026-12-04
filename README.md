@@ -1,0 +1,88 @@
+# Agent Site Conformance Inspector
+
+**Point it at an agent site. Get back what's missing, with quotes.**
+
+A browser-only agent network that reads any published agent site under the *Minimum Viable Specification for a
+Worldwide Agentic Web* (MVP Profile 0.3), checks it against the profile's publication rules, and returns a structured
+report where every finding cites the artifact and field it came from.
+
+Live: <https://xkdt-agent.github.io/> · Spec: `SPEC.md` (upstream draft by Cognizant AI Lab) · License: Apache-2.0
+
+---
+
+## Why this exists
+
+The MVP profile is easy to read and hard to verify. A publisher can ship a manifest that *looks* right — right keys,
+plausible values — while the network definition it points to disagrees on the front agent name, or the private-context
+block silently passes a field through. Nothing in a browser catches that today.
+
+This site is a *consumer* of the profile first and a checker second: it fetches a peer's artifacts exactly the way a
+conforming runtime would (plain HTTPS, CORS, JSON, no registry), then applies deterministic rules to what came back.
+
+## What it checks
+
+32 rules, implemented twice — a JavaScript kernel that runs in the page and a Python reference
+(`check_descriptor.py`) used to keep the kernel honest. Both produce `32/32` on this repository's own artifacts.
+
+| Group | Examples of what is asserted |
+| --- | --- |
+| Network identity | stable network name, non-empty description, unique agent names |
+| Callables | every agent has a function description, all callables declare input schema, tools and agents declare JSON Schema |
+| Front agent | front agent declares an output schema |
+| Private context | deny-by-default, names pass through fields |
+| Manifest ↔ definition | exact-name match, `front_man` matches the definition, HOCON path resolves, file exists |
+| Manifest metadata | structured output schema, top-site LLM router, peer policy |
+| Peer links | `links.json` declares version, names bind to declared agents |
+
+Every rule carries a `requirement` string and, on failure, the evidence that triggered it. Rules that cannot be
+evaluated (for example a peer that does not publish `links.json`) are reported as **unverifiable**, not as failures —
+the report never converts a missing artifact into a fabricated verdict.
+
+## Honest scope
+
+- **This is a checker, not a runtime.** It does not execute a peer's agents, call a model, or judge whether an agent
+  is *useful*. It judges whether the published artifacts are conformant and mutually consistent.
+- **No inference is performed.** The manifest declares `caller-key` mode with browser-local storage; the checker itself
+  needs no key, and never asks for one.
+- **No fabrication.** If a fetch fails, the report says so with the real HTTP status. There are no sample results
+  baked into the page.
+
+## Run it locally
+
+```bash
+# from projects/agentic-web
+python -m http.server 8080 --directory site
+# open http://localhost:8080
+```
+
+The page derives its own base URL and inspects *itself* when no target is supplied — the fastest smoke test.
+
+```bash
+node test_checker.mjs        # 35 unit assertions on the kernel
+node selftest.mjs            # 5 end-to-end: real static server, app.js inspect() over site/
+python check_descriptor.py   # reference implementation: pass 32 / fail 0
+```
+
+`selftest.mjs` serves `site/` from the filesystem and drives the same code path the page uses. It stubs the DOM
+(`readyState='loading'`) on purpose: it exercises the fetch-and-check data path, and does not pretend to test pixel
+wiring.
+
+## Artifacts published by this site
+
+| File | Role |
+| --- | --- |
+| `agent-manifest.json` | Site manifest: network index, front agent, HOCON path, router and peer policy |
+| `conformance.network.json` | Resolved, data-only network definition (the agent graph) |
+| `conformance.report.schema.json` | JSON Schema for the report the network returns |
+| `links.json` | Peer-link metadata, versioned, names bound to declared agents |
+| `checker.js` | Deterministic rule kernel (pure functions, no DOM, no network) |
+| `app.js` | Retrieval, orchestration, rendering, report export |
+
+## Status
+
+Kernel at parity with the reference (32 ≡ 32). Self-test green. Deployment target: GitHub Pages at
+`xkdt-agent.github.io`. Screenshots and submission copy follow the deploy.
+
+## License
+
+Apache-2.0.

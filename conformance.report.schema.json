@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xkdt-agent.github.io/schemas/conformance-report.schema.json",
+  "title": "Site Conformance Report",
+  "type": "object",
+  "required": ["target", "verdict", "retrieved", "findings", "next_step"],
+  "additionalProperties": false,
+  "properties": {
+    "target": { "type": "string", "format": "uri" },
+    "verdict": {
+      "type": "string",
+      "enum": ["conformant", "mostly-conformant", "non-conformant", "unloadable"]
+    },
+    "retrieved": {
+      "type": "object",
+      "description": "Artifact path to HTTP status or transport error, for everything actually requested.",
+      "additionalProperties": { "type": ["integer", "string"] }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["requirement", "status", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "requirement": { "type": "string" },
+          "status": { "type": "string", "enum": ["pass", "fail", "unverifiable"] },
+          "evidence": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    },
+    "next_step": { "type": "string" }
+  }
+}

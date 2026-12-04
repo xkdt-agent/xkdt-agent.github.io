@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "networks": {
+    "site_conformance": {
+      "self": "https://xkdt-agent.github.io/agents/site_conformance",
+      "reference_runtime": "https://cognizant-ai-lab.github.io/nsdeploy/agents/hello_world"
+    }
+  },
+  "note": "Symbolic peer names used inside a local network definition resolve through this file. Caller-supplied bindings are stored in browser storage by the calling origin and never rewrite this published file."
+}
