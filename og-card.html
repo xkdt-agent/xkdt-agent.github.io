@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>og card</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1200px; height:630px; overflow:hidden; }
+  body {
+    background:#0f1115;
+    color:#e6e9ef;
+    font-family:-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding:64px 72px;
+    display:flex; flex-direction:column; justify-content:space-between;
+    position:relative;
+  }
+  .grid {
+    position:absolute; inset:0;
+    background-image:linear-gradient(#1b2028 1px, transparent 1px), linear-gradient(90deg,#1b2028 1px, transparent 1px);
+    background-size:60px 60px; opacity:.5;
+  }
+  .glow {
+    position:absolute; width:760px; height:760px; right:-260px; top:-320px;
+    background:radial-gradient(circle, rgba(63,179,127,.18), rgba(63,179,127,0) 62%);
+  }
+  .top { position:relative; display:flex; align-items:center; gap:16px; }
+  .mark {
+    width:46px; height:46px; border-radius:11px; background:#161a21; border:1px solid #262c36;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .mark svg { width:26px; height:26px; }
+  .brand { font-size:19px; letter-spacing:.14em; text-transform:uppercase; color:#8b95a6; font-weight:600; }
+  .mid { position:relative; }
+  h1 { font-size:74px; line-height:1.05; letter-spacing:-.02em; font-weight:800; }
+  h1 em { font-style:normal; color:#3fb37f; }
+  .sub { margin-top:22px; font-size:25px; line-height:1.45; color:#aab3c2; max-width:940px; }
+  .bottom { position:relative; display:flex; align-items:center; gap:18px; white-space:nowrap; }
+  .badge {
+    display:inline-flex; align-items:center; gap:9px; flex:none;
+    background:rgba(63,179,127,.12); border:1px solid rgba(63,179,127,.42);
+    color:#3fb37f; font-size:19px; font-weight:700;
+    padding:11px 18px; border-radius:999px;
+  }
+  .dot { width:9px; height:9px; border-radius:50%; background:#3fb37f; }
+  .url { font-family:ui-monospace, Consolas, "Courier New", monospace; font-size:19px; color:#8b95a6; flex:none; }
+  .note { font-family:ui-monospace, Consolas, "Courier New", monospace; font-size:16px; color:#5d6675; margin-left:auto; flex:none; }
+</style>
+</head>
+<body>
+  <div class="grid"></div><div class="glow"></div>
+
+  <div class="top">
+    <div class="mark">
+      <svg viewBox="0 0 32 32" fill="none"><path d="M9 21l7-11 7 11" stroke="#3fb37f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="brand">Site Conformance Inspector</div>
+  </div>
+
+  <div class="mid">
+    <h1>Does your site speak<br>the <em>Agentic Web</em>?</h1>
+    <div class="sub">Paste a URL. It fetches the agent-manifest and network definitions, then returns all 32 verdicts — each one with a JSON path as evidence.</div>
+  </div>
+
+  <div class="bottom">
+    <div class="badge"><span class="dot"></span>conformant · 32 / 32</div>
+    <div class="url">xkdt-agent.github.io</div>
+    <div class="note">deterministic · no server · no model</div>
+  </div>
+</body>
+</html>
