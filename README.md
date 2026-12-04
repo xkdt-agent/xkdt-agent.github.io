@@ -68,7 +68,7 @@ is counted, not guessed; (2) when a mutation wipes a declaration entirely, the c
 run, so case C reports 24 findings instead of 32 — those 8 are absent, never silently marked passed, and the
 missing count is visible in the totals.
 
-Run it yourself from `site/`: `node negatives.mjs` (exits 2 if anything slips through; it needs no network, no key, no browser).
+Run it yourself, from the repository root: `node negatives.mjs` (exits 2 if anything slips through; it needs no network, no key, no browser).
 
 ## Honest scope
 
