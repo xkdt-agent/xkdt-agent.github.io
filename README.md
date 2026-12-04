@@ -80,8 +80,10 @@ wiring.
 
 ## Status
 
-Kernel at parity with the reference (32 ≡ 32). Self-test green. Deployment target: GitHub Pages at
-`xkdt-agent.github.io`. Screenshots and submission copy follow the deploy.
+Kernel at parity with the reference (32 ≡ 32). Self-test green. Live at
+<https://xkdt-agent.github.io/> — a real browser run against the deployed copy returns
+**conformant: 32 checks, 32 passed, 0 failed, 0 unverifiable** (2026-12-04). The page inspects its own
+site root, so that number is the deployed artifact grading itself, not a local mock.
 
 ## License
 
