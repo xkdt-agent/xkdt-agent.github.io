@@ -50,6 +50,26 @@ so the result can be captured without a click.
 
 ![Result page: conformant, 32 checks, 32 passed, 0 failed, 0 unverifiable](shot-result.png)
 
+## It really says no
+
+A checker that only ever prints "conformant" is worthless. `negatives.mjs` feeds the same kernel three
+deliberately broken bundles. Baseline (this site's own artifacts) is `conformant, 32 passed, 0 failed`; each
+mutation below is a copy of that baseline with exactly one thing wrong:
+
+| # | Mutation | Verdict | Failed check | Evidence |
+|---|---|---|---|---|
+| A | `networks[0].hocon` deleted | mostly-conformant | manifest 指向网络定义 | `networks[0].hocon 缺失` |
+| B | `agents[0].input_schema` set to the string `"object"` | mostly-conformant | 可调用单元声明 JSON Schema 输入 | `缺 input_schema：conformance_inspector` |
+| C | top-level `networks` renamed to `network` | mostly-conformant | manifest 至少声明一个网络 | `networks 为空或不是数组` |
+
+Every rejected bundle names the offending field and a fix. Two honest notes: (1) the verdict is
+`mostly-conformant` for 1–2 structural failures and only drops to `non-conformant` at three or more — severity
+is counted, not guessed; (2) when a mutation wipes a declaration entirely, the checks that depend on it never
+run, so case C reports 24 findings instead of 32 — those 8 are absent, never silently marked passed, and the
+missing count is visible in the totals.
+
+Run it yourself from `site/`: `node negatives.mjs` (exits 2 if anything slips through; it needs no network, no key, no browser).
+
 ## Honest scope
 
 - **This is a checker, not a runtime.** It does not execute a peer's agents, call a model, or judge whether an agent
