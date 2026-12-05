@@ -93,7 +93,7 @@ One command runs every suite, from this folder (all three files ship with the si
 
 ```bash
 node verify.mjs
-# PASS  checker kernel unit tests      exit=0  pass 35  fail 0
+# PASS  checker kernel unit tests      exit=0  pass 39  fail 0
 # PASS  interop selftest (32/32)       exit=0  5/5 项自检通过
 # PASS  negatives rejected (3/3)       exit=0  RESULT: all 3 negatives rejected (0 false-accept)
 # RESULT: 3/3 suites passed          (exit 2 if any suite fails)
@@ -102,7 +102,7 @@ node verify.mjs
 Individually:
 
 ```bash
-node test_checker.mjs   # 35 unit assertions on the kernel
+node test_checker.mjs   # 39 unit assertions on the kernel
 node selftest.mjs       # 5 end-to-end: real static server, app.js inspect() over this folder
 node negatives.mjs      # 3 deliberately broken descriptors must all be rejected
 ```
@@ -122,7 +122,7 @@ wiring.
 | `checker.js` | Deterministic rule kernel (pure functions, no DOM, no network) |
 | `app.js` | Retrieval, orchestration, rendering, report export |
 | `verify.mjs` | Runs all three suites below with one command; exits non-zero on any failure |
-| `test_checker.mjs` | 35 unit assertions on the kernel (including the negative fixtures) |
+| `test_checker.mjs` | 39 unit assertions on the kernel (including the negative fixtures) |
 | `selftest.mjs` | End-to-end: serves this folder over real HTTP, expects 32 pass / 0 fail |
 | `negatives.mjs` | 3 intentionally broken descriptors; all must be rejected |
 

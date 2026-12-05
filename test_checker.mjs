@@ -99,6 +99,37 @@ t('缺 links.json 标 unverifiable 而非 fail',
   noLinks.findings.some((f) => f.status === 'unverifiable') && !noLinks.findings.some((f) => f.status === 'fail'),
   noLinks.findings.filter((f) => f.status !== 'pass').map((f) => f.requirement).join(' / '));
 
+// 4d. 容器容错：真实生态把可调用单元放在 tools / commondefs.agents
+const mk = (mut) => {
+  const n = clone(network);
+  mut(n);
+  return checkBundle({
+    manifest, network: n, links, definitionPath: DEF,
+    retrieved: { 'agent-manifest.json': 200, network: 200, 'links.json': 200 },
+  });
+};
+
+const asTools = mk((n) => {
+  n.tools = n.agents;
+  delete n.agents;
+});
+const toolsHit = asTools.findings.find((x) => x.requirement === '至少声明一个内部 agent');
+t('认 tools 容器', toolsHit.status === 'pass' && /tools\.length/.test(toolsHit.evidence || ''), toolsHit.evidence);
+t('tools 容器下本方言专属三条只标 unverifiable',
+  ['可调用单元声明 JSON Schema 输入', 'front agent 声明结构化输出']
+    .every((r) => (asTools.findings.find((x) => x.requirement === r) || {}).status === 'unverifiable')
+  && !asTools.findings.some((x) => x.status === 'fail' && /input_schema|output_schema/.test(x.requirement)));
+
+const asCommon = mk((n) => {
+  n.commondefs = { agents: n.agents };
+  delete n.agents;
+});
+const commonHit = asCommon.findings.find((x) => x.requirement === '至少声明一个内部 agent');
+t('认 commondefs.agents 容器',
+  commonHit.status === 'pass' && /commondefs\.agents\.length/.test(commonHit.evidence || ''), commonHit.evidence);
+t('本方言容器缺 names 仍判 fail（不放水）', mk((n) => { delete n.agents; })
+  .findings.find((x) => x.requirement === '至少声明一个内部 agent').status === 'fail');
+
 // 5. 取不到 manifest → unloadable，且不许编造结论
 const dead = checkBundle({ manifest: null, network: null, retrieved: { 'agent-manifest.json': 'ECONNREFUSED' } });
 t('取不到即 unloadable', dead.verdict === 'unloadable', dead.verdict);

@@ -36,6 +36,29 @@ export function deriveBase(input) {
   return { ok: true, base, networkName: networkName || '' };
 }
 
+/**
+ * 到哪儿找可调用单元。本方言用 `agents`；真实生态里也见 `tools`、
+ * `commondefs.agents`。只放宽"去哪儿找"，内容规则一条不放。
+ * 返回 { list, key }，key === 'agents' 才算本方言。
+ * 注意：定义里有 `agents` 键（哪怕是空数组）就按本方言判，不再去别处兜；
+ * 只有完全没有 `agents` 键时才退到替代容器。
+ * 替代容器必须是"对象数组且带 name"，纯字符串清单（如 tools: ["a","b"]）不算。
+ */
+function pickCallables(network) {
+  if (Array.isArray(network.agents)) return { list: network.agents, key: 'agents' };
+  const objList = (v) => Array.isArray(v) && v.some((x) => isObj(x) && nonEmpty(x.name));
+  const cands = [
+    ['commondefs.agents', isObj(network.commondefs) ? network.commondefs.agents : undefined],
+    ['tools', network.tools],
+    ['network.agents', isObj(network.network) ? network.network.agents : undefined],
+    ['agent_network.agents', isObj(network.agent_network) ? network.agent_network.agents : undefined],
+  ];
+  for (const [key, v] of cands) {
+    if (objList(v)) return { list: v, key };
+  }
+  return { list: [], key: 'agents' };
+}
+
 function isLoopback(h) {
   return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
 }
@@ -110,7 +133,10 @@ export function checkBundle(bundle) {
     return finish(out, entry, retrieved);
   }
 
-  const agents = Array.isArray(network.agents) ? network.agents : [];
+  const callables = pickCallables(network);
+  const agents = callables.list;
+  // foreign = 用非本方言容器（tools / commondefs.agents…），本方言专属规则只能标 unverifiable
+  const foreign = callables.key !== 'agents';
   const names = agents.map((a) => a && a.name);
   const dup = names.filter((n, i) => n && names.indexOf(n) !== i);
 
@@ -121,15 +147,22 @@ export function checkBundle(bundle) {
     ? f('定义里有描述', 'pass', 'description 存在')
     : f('定义里有描述', 'fail', 'network.description 缺失', '补一句描述'));
 
-  const frontOk = names.includes(network.front_man);
-  out.push(frontOk
-    ? f('front_man 指向已声明的 agent', 'pass', `front_man = "${network.front_man}"`)
-    : f('front_man 指向已声明的 agent', 'fail',
-        `front_man = "${network.front_man}"，agents 里没有这个名字`,
-        '修正 front_man 或补上该 agent'));
+  const frontName = nonEmpty(network.front_man) ? network.front_man : '';
+  if (!frontName) {
+    out.push(f('front_man 指向已声明的 agent',
+      foreign ? 'unverifiable' : 'fail',
+      `network.front_man 缺失（可调用单元在 ${callables.key}）`,
+      foreign ? 'front_man 是本方言（agents）的概念，tools 容器没有它' : '填 front_man'));
+  } else {
+    out.push(names.includes(frontName)
+      ? f('front_man 指向已声明的 agent', 'pass', `front_man = "${frontName}"`)
+      : f('front_man 指向已声明的 agent', 'fail',
+          `front_man = "${frontName}"，${callables.key} 里没有这个名字`,
+          '修正 front_man 或补上该 agent'));
+  }
 
   out.push(agents.length
-    ? f('至少声明一个内部 agent', 'pass', `agents.length = ${agents.length}`)
+    ? f('至少声明一个内部 agent', 'pass', `${callables.key}.length = ${agents.length}`)
     : f('至少声明一个内部 agent', 'fail', 'agents 为空', '补 agents'));
 
   out.push(dup.length === 0
@@ -155,16 +188,28 @@ export function checkBundle(bundle) {
         '补 instructions，或用 type:"tool" 声明它是工具'));
 
   const noSchema = agents.filter((a) => a && !isObj(a.input_schema)).map((a) => a.name);
-  out.push(noSchema.length === 0
-    ? f('可调用单元声明 JSON Schema 输入', 'pass', `${agents.length}/${agents.length}`)
-    : f('可调用单元声明 JSON Schema 输入', 'fail', `缺 input_schema：${noSchema.join(', ')}`,
-        '每个 agent/tool 加 input_schema'));
+  if (foreign) {
+    out.push(f('可调用单元声明 JSON Schema 输入', 'unverifiable',
+      `${callables.key} 容器无 input_schema 约定`,
+      '把可调用单元放进 agents[] 并补 input_schema，才按本方言验证'));
+  } else {
+    out.push(noSchema.length === 0
+      ? f('可调用单元声明 JSON Schema 输入', 'pass', `${agents.length}/${agents.length}`)
+      : f('可调用单元声明 JSON Schema 输入', 'fail', `缺 input_schema：${noSchema.join(', ')}`,
+          '每个 agent/tool 加 input_schema'));
+  }
 
   const front = agents.find((a) => a && a.name === network.front_man);
-  out.push(front && isObj(front.output_schema)
-    ? f('front agent 声明结构化输出', 'pass', 'front.output_schema 存在')
-    : f('front agent 声明结构化输出', 'fail', 'front agent 没有 output_schema',
-        '补 output_schema，运行时才好校验返回值'));
+  if (foreign) {
+    out.push(f('front agent 声明结构化输出', 'unverifiable',
+      `${callables.key} 容器无 front agent / output_schema 约定`,
+      '本方言用 front_man + output_schema 描述返回值形状'));
+  } else {
+    out.push(front && isObj(front.output_schema)
+      ? f('front agent 声明结构化输出', 'pass', 'front.output_schema 存在')
+      : f('front agent 声明结构化输出', 'fail', 'front agent 没有 output_schema',
+          '补 output_schema，运行时才好校验返回值'));
+  }
 
   // —— 私有上下文：deny-by-default ——
   const pc = network.private_context;
